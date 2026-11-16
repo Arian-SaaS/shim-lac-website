@@ -1,0 +1,25 @@
+{
+  "name": "shim-lac-website",
+  "private": true,
+  "type": "module",
+  "engines": {
+    "node": "24.x"
+  },
+  "scripts": {
+    "build": "node scripts/build.mjs",
+    "dev": "node scripts/build.mjs && node scripts/dev.mjs",
+    "dev:owner": "node scripts/build.mjs && node scripts/dev.mjs --owner",
+    "test": "playwright test",
+    "test:api": "playwright test --project=api",
+    "test:ui": "playwright test --project=desktop --project=mobile"
+  },
+  "overrides": {
+    "undici": "7.30.2",
+    "sharp": "0.35.5"
+  },
+  "devDependencies": {
+    "@axe-core/playwright": "4.14.0",
+    "@playwright/test": "1.65.1",
+    "miniflare": "4.20260730.0"
+  }
+}

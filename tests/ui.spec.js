@@ -1,0 +1,172 @@
+import { test, expect } from '@playwright/test';
+import AxeBuilder from '@axe-core/playwright';
+import { origin, control, session, openDay, booking, book, selectBooking } from './helpers.js';
+
+test.beforeEach(async ({ request }) => { await control(request, '/reset'); });
+
+test('direct booking works by keyboard with Persian phone digits', async ({ page, request }) => {
+  await selectBooking(page, request);
+  await page.locator('#reserve-name').fill('مشتری آزمایشی');
+  await page.locator('#reserve-phone').fill('۰۹۱۲۰۰۰۰۰۰۱');
+  await page.locator('#reserve-submit').focus();
+  await page.keyboard.press('Enter');
+  await expect(page.locator('#reserve-status')).toContainText('وقتت ثبت شد.');
+  expect((await control(request, '/counts')).appointments.total).toBe(1);
+  await expect(page.locator('#reserve-submit')).toBeDisabled();
+});
+
+test('guided booking, back navigation, confirmation and another reservation', async ({ page, request }) => {
+  const day = await openDay(request);
+  await page.goto('/#booking');
+  await page.locator('#assistant-toggle').click();
+  await expect(page.locator('#reserve-service')).toBeFocused();
+  await page.locator('#reserve-service').selectOption('foot');
+  await page.locator('#assistant-next').click();
+  await page.locator('#reserve-day').selectOption(day);
+  await page.locator('#assistant-next').click();
+  await expect(page.locator('#reserve-time option[value="600"]')).toHaveCount(1);
+  await page.locator('#reserve-time').selectOption('600');
+  await page.locator('#assistant-back').click();
+  await expect(page.locator('#reserve-day')).toBeFocused();
+  await page.locator('#assistant-next').click();
+  await page.locator('#assistant-next').click();
+  await expect(page.locator('#assistant-summary')).toContainText('۱۰:۰۰');
+  await page.locator('#reserve-name').fill('مشتری آزمایشی');
+  await page.locator('#reserve-phone').fill('09120000001');
+  await page.locator('#reserve-submit').click();
+  await expect(page.locator('#reserve-status')).toContainText('وقتت ثبت شد.');
+  await expect(page.locator('#assistant-next')).toBeFocused();
+  await page.locator('#assistant-next').click();
+  await expect(page.locator('#reserve-service')).toBeVisible();
+});
+
+test('Enter advances guided choices and final validation focuses the visible name field', async ({ page, request }) => {
+  await selectBooking(page, request);
+  await page.locator('#assistant-toggle').click();
+  await page.locator('#assistant-next').click();
+  await page.locator('#assistant-next').click();
+  // Select widgets consume Enter themselves; dispatch a form submission to reproduce
+  // implicit submission from assistive input without invoking hidden-field validation.
+  await page.locator('#reservation-form').evaluate(form => form.requestSubmit());
+  await expect(page.locator('#reserve-name')).toBeVisible();
+  await page.locator('#reservation-form').evaluate(form => form.requestSubmit());
+  await expect(page.locator('#reserve-name')).toBeFocused();
+  expect((await control(request, '/counts')).appointments.total).toBe(0);
+});
+
+test('lost response retries the same booking ID without duplicating the appointment', async ({ page, request }) => {
+  const ids = [];
+  await page.route('**/api/book', async route => {
+    ids.push(route.request().postDataJSON().id);
+    if (ids.length === 1) { await route.fetch(); await route.abort('failed'); }
+    else await route.continue();
+  });
+  await selectBooking(page, request);
+  await page.locator('#reserve-name').fill('مشتری آزمایشی');
+  await page.locator('#reserve-phone').fill('09120000001');
+  await page.locator('#reserve-submit').click();
+  await expect(page.locator('#reserve-status')).toContainText('ارتباط قطع شد');
+  await page.locator('#reserve-submit').click();
+  await expect(page.locator('#reserve-status')).toContainText('وقتت ثبت شد.');
+  expect(ids).toHaveLength(2);
+  expect(ids[0]).toBe(ids[1]);
+  expect((await control(request, '/counts')).appointments.total).toBe(1);
+});
+
+test('availability failure has a working retry and stale responses cannot overwrite a new choice', async ({ page, request }) => {
+  let fail = true;
+  await page.route('**/api/availability?**', async route => {
+    if (fail) await route.fulfill({ status: 503, body: '{}' });
+    else await route.continue();
+  });
+  await page.goto('/#booking');
+  await expect(page.locator('#reserve-retry')).toBeVisible();
+  fail = false;
+  await page.locator('#reserve-retry').click();
+  await expect(page.locator('#reserve-retry')).toBeHidden();
+  const day = await openDay(request);
+  await page.locator('#reserve-day').selectOption(day);
+  await expect(page.locator('#reserve-time')).toBeEnabled();
+  let release;
+  const gate = new Promise(resolve => { release = resolve; });
+  await page.route('**/api/availability?**service=hand**', async route => {
+    const response = await route.fetch(); await gate; await route.fulfill({ response });
+  });
+  await page.locator('#reserve-service').selectOption('hand');
+  await page.locator('#reserve-service').selectOption('foot');
+  await expect(page.locator('#reserve-time option[value="1095"]')).toHaveCount(1);
+  release();
+  await expect(page.locator('#reserve-time option[value="1095"]')).toHaveCount(1);
+});
+
+test('conflict returns guided users to available times', async ({ page, request }) => {
+  const day = await selectBooking(page, request);
+  await book(request, booking(day, { phone: '09120000002' }));
+  await page.locator('#assistant-toggle').click();
+  for (let i = 0; i < 3; i++) await page.locator('#assistant-next').click();
+  await page.locator('#reserve-name').fill('مشتری آزمایشی');
+  await page.locator('#reserve-phone').fill('09120000001');
+  await page.locator('#reserve-submit').click();
+  await expect(page.locator('#reserve-status')).toContainText('این ساعت تازه پر شد');
+  await expect(page.locator('#reserve-time')).toBeVisible();
+  await expect(page.locator('#reserve-time')).toBeFocused();
+  await expect(page.locator('#reserve-time option[value="600"]')).toHaveCount(0);
+});
+
+test('invalid phone and server limits produce Persian feedback and allow corrections', async ({ page, request }) => {
+  await selectBooking(page, request);
+  await page.locator('#reserve-name').fill('مشتری آزمایشی');
+  await page.locator('#reserve-phone').fill('123');
+  await page.locator('#reserve-submit').click();
+  await expect(page.locator('#reserve-status')).toContainText('شماره موبایل ایران');
+  await page.locator('#reserve-phone').fill('09120000001');
+  await page.route('**/api/book', route => route.fulfill({ status: 429, headers: { 'Retry-After': '61' }, json: { code: 'rate_limit' } }));
+  await page.locator('#reserve-submit').click();
+  await expect(page.locator('#reserve-status')).toContainText('۲ دقیقه');
+  await page.unroute('**/api/book');
+  await page.route('**/api/book', route => route.fulfill({ status: 422, json: { code: 'appointment_limit' } }));
+  await page.locator('#reserve-submit').click();
+  await expect(page.locator('#reserve-status')).toContainText('سه وقت فعال');
+  await expect(page.locator('#reserve-submit')).toBeEnabled();
+});
+
+test('simulated owner dashboard shows correct times and cancellation frees the slot', async ({ page, request, context }) => {
+  const day = await openDay(request);
+  await book(request, booking(day));
+  const headers = await session(request, { identity: 'owner@example.test' });
+  await context.addCookies([{ name: 'local-test-session', value: headers.Cookie.split('=')[1], url: origin }]);
+  await page.goto('/#booking');
+  await page.locator('#manage-bookings').click();
+  await expect(page.locator('.appointment h3')).toContainText('۱۰:۰۰ تا ۱۰:۴۵');
+  await expect(page.locator('#appointments')).not.toContainText('ناعدد');
+  await page.getByRole('button', { name: 'لغو نوبت', exact: true }).click();
+  await page.getByRole('button', { name: 'تأیید لغو و آزاد کردن ساعت' }).click();
+  await expect(page.locator('#appointments-status')).toHaveText('نوبتی ثبت نشده.');
+  expect((await (await request.get(`/api/availability?day=${day}&service=foot`)).json()).slots).toContain(600);
+  await page.keyboard.press('Escape');
+  await expect(page.locator('#manage-bookings')).toBeFocused();
+});
+
+test('RTL layout, navigation, accessibility and CSP compatibility', async ({ page }, testInfo) => {
+  const errors = [];
+  page.on('pageerror', error => errors.push(error.message));
+  await page.addInitScript(() => {
+    window.cspViolations = [];
+    document.addEventListener('securitypolicyviolation', e => window.cspViolations.push(e.violatedDirective));
+  });
+  await page.goto('/');
+  await expect(page.locator('#gallery article').first()).toBeVisible();
+  await expect(page.locator('html')).toHaveAttribute('dir', 'rtl');
+  const widths = testInfo.project.name === 'mobile' ? [320, 375, 390] : [768, 1280];
+  for (const width of widths) {
+    await page.setViewportSize({ width, height: 900 });
+    expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true);
+    for (const link of await page.locator('nav a').all()) await expect(link).toBeVisible();
+  }
+  await page.getByRole('link', { name: 'تماس و رزرو' }).click();
+  await expect(page).toHaveURL(/#booking$/);
+  const result = await new AxeBuilder({ page }).withTags(['wcag2a', 'wcag2aa', 'wcag21aa']).analyze();
+  expect(result.violations).toEqual([]);
+  expect(await page.evaluate(() => window.cspViolations)).toEqual([]);
+  expect(errors).toEqual([]);
+});
