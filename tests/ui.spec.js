@@ -197,9 +197,19 @@ test('owner can edit, save and export a private draft; signing out restores publ
   await context.addCookies([{ name: 'local-test-session', value: headers.Cookie.split('=')[1], url: origin }]);
   const errors = [];
   page.on('pageerror', error => errors.push(error.message));
+  await page.addInitScript(() => {
+    window.cspViolations = [];
+    document.addEventListener('securitypolicyviolation', event => window.cspViolations.push(event.violatedDirective));
+  });
   await page.goto('/');
   await page.locator('#edit').click();
   await expect(page.locator('#editor')).toBeVisible();
+  for (const label of ['نمونه‌کارها','دسته‌بندی‌ها','ایده‌ها و ترندها','خدمات','پالت‌ها','ویدیوها','تماس و رزرو','نمونه‌کارها']) {
+    await page.locator('#editor-tabs').getByRole('button', {name:label,exact:true}).click();
+    const fields = await page.locator('#fields input, #fields select').evaluateAll(nodes => nodes.map(node => ({id:node.id,name:node.name})));
+    expect(fields.every(field => field.id && field.name)).toBe(true);
+    expect(new Set(fields.map(field => field.id)).size).toBe(fields.length);
+  }
   await page.locator('#fields input').first().fill('پیش‌نویس خصوصی شیما');
   await page.getByRole('button', { name: 'ذخیره در مرورگر', exact: true }).click();
   await expect(page.locator('#feedback')).toContainText('تغییرات در همین مرورگر ذخیره شد.');
@@ -208,10 +218,12 @@ test('owner can edit, save and export a private draft; signing out restores publ
   const download = await downloadPromise;
   expect(download.suggestedFilename()).toBe('shim-lac-content.json');
   expect(await download.failure()).toBeNull();
+  expect(await page.evaluate(() => window.cspViolations)).toEqual([]);
   await page.keyboard.press('Escape');
   await expect(page.locator('#edit')).toBeFocused();
   await page.reload();
   await expect(page.locator('#gallery h3').first()).toHaveText('پیش‌نویس خصوصی شیما');
+  expect(await page.evaluate(() => window.cspViolations)).toEqual([]);
   await context.clearCookies();
   await page.reload();
   await expect(page.locator('#edit')).toHaveCount(0);

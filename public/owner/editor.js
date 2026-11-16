@@ -13,10 +13,13 @@ try {
 } catch {}
 let tab = 'gallery';
 let draft;
+let fieldSequence = 0;
 const tabs = {gallery:'نمونه‌کارها', categories:'دسته‌بندی‌ها', ideas:'ایده‌ها و ترندها', services:'خدمات', seasons:'پالت‌ها', videos:'ویدیوها', contact:'تماس و رزرو'};
 function field(label, value, onInput, options = {}) {
   const wrapper = el('label', '', label);
   const input = options.choices ? el('select') : el('input');
+  input.id = 'editor-field-' + ++fieldSequence;
+  input.name = input.id;
   if (options.choices) {
     for (const name of ['', ...options.choices]) {
       const option = el('option', '', name || 'بدون دسته');
