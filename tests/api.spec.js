@@ -147,3 +147,28 @@ test('owner cancellation rejects null and oversized JSON with client errors', as
   const oversized = await request.post('/api/cancel', { headers, data: { id: 'x'.repeat(3000) } });
   expect(oversized.status()).toBe(413);
 });
+
+test('editor markup and assets require owner identity, including direct and HEAD requests', async ({ request }) => {
+  const owner = await session(request, { identity: 'owner@example.test' });
+  const other = await session(request, { identity: 'visitor@example.test' });
+  const forged = { 'oai-authenticated-user-email': 'owner@example.test', 'oai-authenticated-user-id': 'fake' };
+  for (const headers of [{}, other, forged]) {
+    for (const path of ['/', '/index.html']) {
+      const response = await request.get(path, { headers });
+      expect(await response.text()).not.toContain('id="edit"');
+      expect(await response.text()).not.toContain('id="editor"');
+      expect(response.headers()['cache-control']).toContain('no-store');
+    }
+    for (const path of ['/owner/editor.js', '/owner/editor.html', '/owner/editor.js?download=1']) {
+      expect((await request.get(path, { headers })).status()).toBe(403);
+      expect((await request.head(path, { headers })).status()).toBe(403);
+    }
+  }
+  for (const path of ['/', '/index.html', '/owner/editor.js', '/owner/editor.html']) {
+    const response = await request.get(path, { headers: owner });
+    expect(response.status()).toBe(200);
+    expect(response.headers()['cache-control']).toBe('private, no-store');
+    expect(response.headers().vary).toBe('Cookie');
+    if (path === '/' || path === '/index.html') expect(await response.text()).toContain('id="editor"');
+  }
+});

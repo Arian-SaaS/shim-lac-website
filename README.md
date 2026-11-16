@@ -78,6 +78,12 @@ Configure `BOOKING_OWNER_EMAIL` and `BOOKING_RATE_LIMIT_SECRET` as deployment se
 Sites supplies the authenticated visitor email for owner authorization. A deployment outside
 Sites must provide a trusted authentication layer before exposing the management routes.
 
+Content editing is owner-only too: the Worker omits the editor form from public pages
+and denies non-owner requests to `/owner/` assets. Serve this project through its
+Worker, including during development; a generic static server does not enforce these
+rules. The editor still saves private drafts in the owner's browser and exports JSON
+for publication. It does not update the shared content or D1 database automatically.
+
 Bookings use the Asia/Tehran timezone. The current abuse controls allow eight new booking
 attempts per client IP in a fixed ten-minute window and three upcoming appointments per
 normalized phone number. These limits reduce abuse; phone ownership verification and

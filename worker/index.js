@@ -177,11 +177,25 @@ export default {
       try { return await handleApi(request, env, url); }
       catch (error) { console.error('Appointment request failed', error?.message); return json({}, 503); }
     }
+    const owner = isOwner(request, env);
+    if (url.pathname.startsWith('/owner/') && !owner) return json({},403);
     const file = files[url.pathname === '/' ? '/index.html' : url.pathname];
     if (!file || !['GET','HEAD'].includes(request.method)) return new Response('Not found', {status:404,headers:securityHeaders});
     const headers = {...securityHeaders, 'Content-Type':file[0]};
-    if (file[0].startsWith('text/html')) headers['Content-Security-Policy'] = contentSecurityPolicy;
-    return new Response(request.method === 'HEAD' ? null : Uint8Array.from(atob(file[1]), c => c.charCodeAt(0)),
+    let body = Uint8Array.from(atob(file[1]), c => c.charCodeAt(0));
+    if (file[0].startsWith('text/html')) {
+      headers['Content-Security-Policy'] = contentSecurityPolicy;
+      const html = new TextDecoder().decode(body)
+        .replace('<!-- owner-controls -->', owner ? '<button id="edit" class="textlink" hidden>ویرایش محتوا</button>' : '')
+        .replace('<!-- owner-editor -->', owner ? new TextDecoder().decode(Uint8Array.from(atob(files['/owner/editor.html'][1]), c => c.charCodeAt(0))) : '');
+      body = new TextEncoder().encode(html);
+    }
+    // Identity-specific pages and editor assets must never enter shared/browser caches.
+    if (file[0].startsWith('text/html') || url.pathname.startsWith('/owner/')) {
+      headers['Cache-Control'] = 'private, no-store';
+      headers['Vary'] = 'Cookie';
+    }
+    return new Response(request.method === 'HEAD' ? null : body,
       {headers});
   }
 };

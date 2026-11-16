@@ -170,3 +170,51 @@ test('RTL layout, navigation, accessibility and CSP compatibility', async ({ pag
   expect(await page.evaluate(() => window.cspViolations)).toEqual([]);
   expect(errors).toEqual([]);
 });
+
+test('anonymous and non-owner visitors cannot open the editor or apply cached drafts', async ({ page, request, context }) => {
+  const initial = await (await request.get('/content.json')).json();
+  const saved = structuredClone(initial);
+  saved.gallery[0].title = 'LOCAL DRAFT SHOULD NOT BE PUBLIC';
+  await page.addInitScript(saved => {
+    localStorage.setItem('shim-lac-content-v1', JSON.stringify(saved));
+  }, saved);
+  for (const identity of [undefined, 'visitor@example.test']) {
+    await context.clearCookies();
+    if (identity) {
+      const headers = await session(request, { identity });
+      await context.addCookies([{ name: 'local-test-session', value: headers.Cookie.split('=')[1], url: origin }]);
+    }
+    await page.goto('/');
+    await expect(page.locator('#gallery h3').first()).toHaveText(initial.gallery[0].title);
+    await expect(page.locator('#edit')).toHaveCount(0);
+    await expect(page.locator('#editor')).toHaveCount(0);
+  }
+});
+
+test('owner can edit, save and export a private draft; signing out restores published content', async ({ page, request, context }) => {
+  const initial = await (await request.get('/content.json')).json();
+  const headers = await session(request, { identity: 'owner@example.test' });
+  await context.addCookies([{ name: 'local-test-session', value: headers.Cookie.split('=')[1], url: origin }]);
+  const errors = [];
+  page.on('pageerror', error => errors.push(error.message));
+  await page.goto('/');
+  await page.locator('#edit').click();
+  await expect(page.locator('#editor')).toBeVisible();
+  await page.locator('#fields input').first().fill('پیش‌نویس خصوصی شیما');
+  await page.getByRole('button', { name: 'ذخیره در مرورگر', exact: true }).click();
+  await expect(page.locator('#feedback')).toContainText('تغییرات در همین مرورگر ذخیره شد.');
+  const downloadPromise = page.waitForEvent('download');
+  await page.locator('#export').click();
+  const download = await downloadPromise;
+  expect(download.suggestedFilename()).toBe('shim-lac-content.json');
+  expect(await download.failure()).toBeNull();
+  await page.keyboard.press('Escape');
+  await expect(page.locator('#edit')).toBeFocused();
+  await page.reload();
+  await expect(page.locator('#gallery h3').first()).toHaveText('پیش‌نویس خصوصی شیما');
+  await context.clearCookies();
+  await page.reload();
+  await expect(page.locator('#edit')).toHaveCount(0);
+  await expect(page.locator('#gallery h3').first()).toHaveText(initial.gallery[0].title);
+  expect(errors).toEqual([]);
+});

@@ -14,8 +14,8 @@ Read-only curl requests to both `shimlac.com` and the platform URL, carrying the
 owner email and a fabricated user ID, returned availability with `owner:false`.
 Anonymous management returned 403 on the custom domain. These checks support header
 sanitization at the public edge for those requests; they do not prove every internal
-route, authenticated session transition, or alternate origin. Shima's real signed-in
-management flow remains unverified. Never expose the Worker directly behind a proxy
+route, authenticated session transition, or alternate origin. The user subsequently
+confirmed Shima's real sign-in and management-panel access. Never expose the Worker directly behind a proxy
 that passes caller-supplied identity headers. Merely requiring both identity headers
 would not fix an untrusted proxy.
 
@@ -77,9 +77,17 @@ The framing policy intentionally prevents embedded previews. Axe checks found no
 WCAG A/AA violations in the main page; this does not replace screen-reader testing.
 HSTS and nosniff remain present. HTTPS remote media may contact third parties.
 
-The visible content editor only saves to localStorage or exports JSON; it does not
-write shared server content and is not an owner-management authorization boundary.
-Existing local content overrides can mask later published content on the same browser.
+The content editor saves owner drafts to localStorage or exports JSON; it does not
+write shared server content. The Worker now includes its button/form only for the
+configured owner and authorizes direct requests to `/owner/` editor assets. HTML and
+editor assets use private, no-store responses to prevent identity-specific caching.
+Anonymous and non-owner visitors always render published content, ignoring old local
+drafts. Local drafts can still mask published updates in the owner's browser.
+
+Shima's actual production sign-in and management-panel access were subsequently
+confirmed by the user. Booking submission and cancellation in production remain
+unverified. That confirmation applies to the existing production release; the new
+editor restriction still requires deployment and an owner/anonymous production check.
 
 ## Secrets and deployment
 

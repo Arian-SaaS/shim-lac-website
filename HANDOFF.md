@@ -72,3 +72,25 @@ Before declaring production booking verified, confirm client-IP propagation thro
 Sites with controlled staging traffic, submit an approved end-to-end booking, and
 have Shima exercise her actual signed-in management/cancellation flow. Local simulated
 identity checks cannot establish those production behaviors.
+
+## Follow-up: private content editor
+
+The user subsequently confirmed Shima's actual production sign-in and management-panel
+access. Live booking submission and cancellation are still unverified.
+
+The editor was previously shipped to every visitor, although it only saved local
+browser overrides and exported files. It now requires the existing server-verified
+owner identity: the Worker includes its button and form only in owner responses and
+denies non-owner GET/HEAD requests to `/owner/` assets. Those responses and HTML use
+private, no-store cache headers. Rendering saved browser drafts now occurs only in
+the owner editor module; public visits ignore old local overrides.
+
+The updated build and **34/34 tests passed in 50.9 seconds** using the same isolated
+D1/Node 24/Chromium environment. New checks cover anonymous/non-owner/forged identities,
+direct asset access, both homepage URLs, private cache headers, owner save/export,
+draft persistence and signing out on desktop and mobile. Existing booking tests pass.
+There are no D1 schema changes. Owner edits remain local drafts requiring publication.
+
+Sites still reports production version 12. The editor restriction is implemented in
+the GitHub PR and requires deployment through the previously blocked Sites helper
+workflow before it takes effect on shimlac.com.
