@@ -1,2 +1,59 @@
 # shim-lac-website
 Public beauty website 
+
+SHIM_LAC is Shima’s Persian, right-to-left nail studio website at https://shimlac.com.
+It includes a portfolio, service information, appointment booking, and a guided booking assistant.
+
+## Build
+
+Use Node.js 24. The build script uses Node’s standard library.
+
+```sh
+node scripts/build.mjs
+```
+
+The output is `dist/server/index.js`, a Cloudflare Worker with the frontend assets embedded.
+
+## Source layout
+
+- `public/` contains HTML, CSS, JavaScript, content, images, and the Persian font.
+- `worker/index.js` serves the frontend and implements the booking API.
+- `drizzle/` contains the ordered D1 migrations and their journal.
+- `.openai/hosting.json` identifies the existing ChatGPT Sites deployment and its `DB` binding.
+
+## Runtime
+
+The Worker expects a D1 binding named `DB` with the committed migrations applied.
+Configure `BOOKING_OWNER_EMAIL` and `BOOKING_RATE_LIMIT_SECRET` as deployment secrets.
+Sites supplies the authenticated visitor email for owner authorization. A deployment outside
+Sites must provide a trusted authentication layer before exposing the management routes.
+
+Bookings use the Asia/Tehran timezone. The current abuse controls allow eight new booking
+attempts per client IP in a fixed ten-minute window and three upcoming appointments per
+normalized phone number. These limits reduce abuse; phone ownership verification and
+protection against distributed abuse are further work.
+
+The current production workflow publishes through ChatGPT Sites. This repository provides
+the editable source. GitHub pushes have no deployment automation configured.
+
+## Original Git history
+
+The imported source matches Sites version 12, commit
+`40702128a7a6f9f970d836ec35796f21e1d4d1cf`.
+
+`source-history.bundle` preserves all 12 original commits, including their original hashes,
+authors, timestamps, and file versions. The GitHub import commit follows this repository’s
+initial README commit. To bring the original history into your local checkout:
+
+```sh
+git fetch ./source-history.bundle refs/heads/main:refs/heads/sites-history
+git log sites-history
+```
+
+## Verification at import
+
+The Node build and JavaScript syntax checks passed. The earlier security release was tested
+with an isolated SQLite fixture and a browser preview. A test booking displayed the correct
+start and end times. Live checks verified HTTPS, availability, security headers, and rejection
+of anonymous management access. Production booking submission and Shima’s actual signed-in
+management session still require an end-to-end check.

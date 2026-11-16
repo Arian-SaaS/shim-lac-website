@@ -1,0 +1,98 @@
+<!doctype html>
+<html lang="fa" dir="rtl">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="description" content="گالری مانیکور، خدمات و پالت‌های فصلی استودیوی ناخن شیما">
+<title>SHIM_LAC | استودیوی ناخن شیما</title>
+<link rel="stylesheet" href="style.css">
+<script type="module" src="app.js"></script>
+<script type="module" src="booking.js"></script>
+</head>
+<body>
+<header class="top"><div class="wrap bar">
+<a href="#" class="brand" aria-label="SHIM_LAC، صفحه اصلی" dir="ltr">SHIM<span>_</span>LAC<span class="star">✦</span></a>
+<nav aria-label="منوی اصلی"><a href="#portfolio">نمونه‌کارها</a><a href="#ideas">ایده‌ها</a><a href="#services">خدمات</a><a href="#palette">پالت رنگ</a><a href="#process">ویدیوها</a></nav>
+<a class="outline" href="#booking">تماس و رزرو <span aria-hidden="true">↖</span></a>
+</div></header>
+<main>
+<section class="hero wrap">
+<div class="hero-copy">
+<div class="eyebrow"><i></i><span>استودیوی ناخن</span></div>
+<h1><em>شیم لاک</em></h1>
+<p><strong>شیما ذوالفقار</strong><br>مستر و مدرس همهٔ لاین‌های ناخن و درمانگر آسیب‌های ناخن و پا</p>
+<p class="academy">دوره‌های آموزشی با اعطای مدرک بین‌المللی از آکادمی فلورس روسیه، قابل ثبت با کد <bdi>QR</bdi></p>
+<div class="actions"><a class="solid" href="#portfolio">دیدن نمونه‌کارها <span aria-hidden="true">↙</span></a><a class="textlink" href="#booking">رزرو وقت</a></div>
+</div>
+<figure class="hero-image hero-logo"><img src="assets/shim-lac-logo.webp" alt="لوگوی طلایی استودیوی ناخن شیم لاک با قطرهٔ شرابی" width="1254" height="1254" fetchpriority="high"></figure>
+</section>
+<section class="section wrap" id="portfolio">
+<div class="heading"><div><p class="eyebrow latin" dir="ltr">THE PORTFOLIO</p><h2>نمونه‌کارها</h2></div><div id="filters" class="filters" aria-label="دسته‌بندی نمونه‌کارها"></div></div>
+<div id="gallery" class="gallery"></div>
+</section>
+<section class="section wrap" id="ideas">
+<div class="heading"><div><p class="eyebrow latin" dir="ltr">NAIL INSPIRATION</p><h2>ایده‌ها و ترندها</h2><p class="muted">طرح‌های منتخب برای الهام گرفتن و انتخاب مدل بعدی.</p></div></div>
+<div id="idea-gallery" class="gallery"></div>
+</section>
+<section class="services-band" id="services"><div class="wrap split">
+<div><p class="eyebrow latin" dir="ltr">THE MENU</p><h2>خدمات استودیو</h2></div>
+<div id="service-list"></div>
+</div></section>
+<section class="section wrap" id="palette">
+<div class="heading"><div><p class="eyebrow latin" dir="ltr">SEASONAL COLORS</p><h2>پالت رنگ فصلی</h2></div><div id="seasons" class="filters" aria-label="انتخاب فصل"></div></div>
+<div id="swatches" class="swatches"></div>
+</section>
+<section class="section wrap process" id="process">
+<div><p class="eyebrow latin" dir="ltr">IN THE STUDIO</p><h2>پشت میز مانیکور</h2><p>ویدیوهای کوتاه از مراحل کار، از آماده‌سازی ناخن تا برق تاپ‌کات.</p></div>
+<div id="videos" class="videos"></div>
+</section>
+<section id="booking" class="booking"><div class="wrap booking-content"><div><p class="eyebrow latin" dir="ltr">BOOK A VISIT</p><h2>تماس و رزرو وقت</h2><div id="contact-details"></div><p id="contact-note"></p></div><div id="contact-actions"></div></div>
+<div class="wrap reservation">
+  <h3>رزرو آنلاین</h3>
+  <p>شنبه تا پنجشنبه ۱۰ تا ۱۹، چهارشنبه ۹ تا ۲۰. جمعه تعطیل.</p>
+  <div id="booking-assistant" class="booking-assistant" hidden>
+    <div class="assistant-header">
+      <span class="assistant-mark" aria-hidden="true">✦</span>
+      <div>
+        <h4>دستیار رزرو شیم‌لاک</h4>
+        <span id="assistant-progress" class="assistant-progress"></span>
+      </div>
+      <button type="button" id="assistant-toggle" class="assistant-toggle" aria-controls="assistant-conversation">رزرو با دستیار</button>
+    </div>
+    <div id="assistant-conversation" hidden>
+      <p id="assistant-prompt" class="assistant-prompt" aria-live="polite"></p>
+      <p id="assistant-summary" class="assistant-summary" hidden></p>
+    </div>
+  </div>
+  <form id="reservation-form">
+    <div class="reservation-fields">
+      <label data-assistant-step="0">خدمت<select id="reserve-service"><option value="hand">خدمات دست · ۲ ساعت</option><option value="foot">خدمات پا · ۴۵ دقیقه</option><option value="pedicure">پدیکور · ۱ ساعت</option></select></label>
+      <label data-assistant-step="1">روز<select id="reserve-day" required></select></label>
+      <label data-assistant-step="2">ساعت به وقت مشهد<select id="reserve-time" required></select></label>
+      <label data-assistant-step="3">نام و نام خانوادگی<input id="reserve-name" required maxlength="80" autocomplete="name"></label>
+      <label data-assistant-step="3">شماره موبایل<input id="reserve-phone" type="tel" dir="ltr" required maxlength="25" autocomplete="tel"></label>
+    </div>
+    <div class="reservation-actions">
+      <button type="button" class="outline" id="assistant-back" hidden>برگشت</button>
+      <button type="button" class="outline assistant-primary" id="assistant-next" hidden>ادامه</button>
+      <button class="outline" id="reserve-submit" disabled>ثبت قطعی وقت</button>
+      <button type="button" class="outline" id="reserve-retry" hidden>تلاش دوباره برای دریافت ساعت‌ها</button>
+    </div>
+  </form>
+  <p id="reserve-status" role="status"></p>
+  <button class="outline" id="manage-bookings" hidden>مدیریت نوبت‌ها</button>
+</div></section>
+<dialog id="appointments" aria-labelledby="appointments-title">
+<form method="dialog"><button class="close" aria-label="بستن">×</button></form>
+<h2 id="appointments-title">نوبت‌های ثبت‌شده</h2><p id="appointments-status" role="status"></p><div id="appointments-list"></div>
+</dialog>
+</main>
+<footer class="wrap footer"><a href="#" class="brand" dir="ltr">SHIM<span>_</span>LAC<span class="star">✦</span></a><button id="edit" class="textlink">ویرایش محتوا</button></footer>
+<dialog id="photo" aria-label="نمای بزرگ نمونه‌کار"><form method="dialog"><button class="close" aria-label="بستن">×</button></form><img alt=""><p></p></dialog>
+<dialog id="editor" aria-labelledby="editor-title">
+<form method="dialog"><button class="close" aria-label="بستن">×</button></form>
+<h2 id="editor-title">ویرایش محتوا</h2><p class="muted">تغییرات در همین مرورگر ذخیره می‌شن. برای به‌روزرسانی نسخهٔ سایت، فایل محتوا رو دانلود کن و در چت بفرست.</p>
+<div id="editor-tabs" class="filters"></div>
+<form id="edit-form"><div id="fields"></div><p id="feedback" role="status"></p><div class="actions"><button class="solid" type="submit">ذخیره در مرورگر</button><button id="export" type="button" class="outline">دانلود محتوا</button></div></form>
+</dialog>
+</body></html>
