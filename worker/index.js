@@ -52,6 +52,33 @@ function normalizePhone(value) {
     .replace(/[\s()-]/g,'').replace(/^(?:\+98|0098)/,'0');
 }
 
+async function readJson(request) {
+  const reader = request.body?.getReader();
+  if (!reader) throw Object.assign(new Error('Missing JSON'), {status:400});
+  const chunks = [];
+  let size = 0;
+  try {
+    while (true) {
+      const {done, value} = await reader.read();
+      if (done) break;
+      size += value.byteLength;
+      if (size > 2048) {
+        await reader.cancel();
+        throw Object.assign(new Error('JSON too large'), {status:413});
+      }
+      chunks.push(value);
+    }
+    const bytes = new Uint8Array(size);
+    let offset = 0;
+    for (const chunk of chunks) { bytes.set(chunk,offset); offset += chunk.byteLength; }
+    const body = JSON.parse(new TextDecoder().decode(bytes));
+    if (!body || typeof body !== 'object' || Array.isArray(body)) throw new Error('Invalid JSON object');
+    return body;
+  } catch (error) {
+    throw Object.assign(error, {status:error.status === 413 ? 413 : 400});
+  } finally { reader.releaseLock(); }
+}
+
 async function bookingRetryAfter(request, env) {
   if (!env.BOOKING_RATE_LIMIT_SECRET) throw new Error('Booking rate limit is not configured');
   const ip = request.headers.get('CF-Connecting-IP') || 'unknown';
@@ -92,11 +119,8 @@ async function handleApi(request, env, url) {
   if (url.pathname === '/api/book' && request.method === 'POST') {
     let body;
     try {
-      const raw = await request.text();
-      if (raw.length > 2048) return json({}, 413);
-      body = JSON.parse(raw);
-      if (!body || typeof body !== 'object') return json({}, 400);
-    } catch { return json({}, 400); }
+      body = await readJson(request);
+    } catch (error) { return json({}, error.status); }
     const {day, service, start, id} = body;
     const name = typeof body.name === 'string' ? body.name.trim() : '';
     const phone = typeof body.phone === 'string' ? normalizePhone(body.phone) : '';
@@ -138,7 +162,7 @@ async function handleApi(request, env, url) {
   if (url.pathname === '/api/cancel' && request.method === 'POST') {
     if (!owner) return json({},403);
     let id;
-    try { ({id} = await request.json()); } catch { return json({},400); }
+    try { ({id} = await readJson(request)); } catch (error) { return json({},error.status); }
     if (typeof id !== 'string' || !/^[a-f0-9-]{36}$/.test(id)) return json({},400);
     await env.DB.prepare('DELETE FROM appointments WHERE id = ?').bind(id).run();
     return json({ok:true});
