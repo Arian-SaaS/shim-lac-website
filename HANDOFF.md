@@ -94,3 +94,27 @@ There are no D1 schema changes. Owner edits remain local drafts requiring public
 Sites still reports production version 12. The editor restriction is implemented in
 the GitHub PR and requires deployment through the previously blocked Sites helper
 workflow before it takes effect on shimlac.com.
+
+## Publication resolved
+
+The native Sites tools support supplying a deployment archive independently of the
+missing workflow script. Using a fresh source credential passed through hidden stdin,
+the hosted source was cloned and compared against Sites v12: it matched exactly.
+The reviewed GitHub source was then copied into that checkout, built, committed and
+pushed as `70f7a3f67ae57b79ec13258618276377122c3a32`. Its built Worker matched the
+locally tested Worker byte for byte. A deployment archive containing the unchanged
+hosting manifest, built Worker and original migrations was accepted by Sites.
+
+Sites **version 13** deployed successfully to https://shimlac.com and the platform URL.
+Deployment ID: `appgdep_6afb4941e0cc8191bd7d88013b72c5ae`.
+The public audience, existing DB binding and runtime secrets were retained. There
+were no schema changes or production booking/customer-table mutations.
+
+Read-only live checks on both domains confirmed no editor button/form at `/` or
+`/index.html`, 403 for direct editor HTML/JavaScript and forged owner headers,
+`owner:false` for anonymous availability and 403 for anonymous management.
+The previous missing-helper publication blocker is resolved; the earlier sections
+record the state before this native publishing fallback was completed.
+Shima should refresh her signed-in browser to confirm the private editor remains
+available to her. Production booking submission/cancellation and client-IP propagation
+remain outstanding.

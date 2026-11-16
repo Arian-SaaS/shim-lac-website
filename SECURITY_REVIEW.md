@@ -87,7 +87,10 @@ drafts. Local drafts can still mask published updates in the owner's browser.
 Shima's actual production sign-in and management-panel access were subsequently
 confirmed by the user. Booking submission and cancellation in production remain
 unverified. That confirmation applies to the existing production release; the new
-editor restriction still requires deployment and an owner/anonymous production check.
+editor restriction is now deployed in Sites version 13. Anonymous checks on the
+custom and platform domains confirm the form is absent, direct editor requests and
+forged-identity requests return 403, and management remains denied anonymously.
+Shima's editor access after the new deployment still needs her browser confirmation.
 
 ## Secrets and deployment
 
