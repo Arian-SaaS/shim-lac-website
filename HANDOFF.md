@@ -118,3 +118,24 @@ record the state before this native publishing fallback was completed.
 Shima should refresh her signed-in browser to confirm the private editor remains
 available to her. Production booking submission/cancellation and client-IP propagation
 remain outstanding.
+
+## Follow-up: owner session and DevTools warnings
+
+The user reported seeing the editor at the public URL and then supplied the same
+browser's availability response with `owner:true`. That browser is authenticated as
+the owner; a public URL does not imply an anonymous session. Fresh anonymous HTTP
+checks still return `owner:false`, omit the editor and deny its assets.
+
+Dynamic private editor fields now receive unique IDs and names. Seven focused
+authorization/editor/RTL checks passed, followed by both desktop/mobile owner flows
+with strengthened assertions checking every tab's field identifiers and CSP events
+before reload. No CSP violations were observed in those local flows.
+
+The field fix is deployed in Sites **version 14**, hosted source
+`4c6cd553882187b35b0a59ffeda85f02f2addf00`, deployment
+`appgdep_6afb4c5c5d5081918e33de961ee92fcb`. DB, secrets, migrations and access policy
+were retained. The reported `feature_collector.js` and inline script are absent from
+the repository and delivered anonymous HTML. Their source remains unresolved pending
+the user's DevTools source URL; CSP has not been relaxed. A direct headless live
+browser attempt hit the environment's certificate-authority error; TLS verification
+was retained and live HTTP checks used the configured curl client.
