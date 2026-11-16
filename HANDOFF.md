@@ -1,0 +1,74 @@
+# Development handoff
+
+## Baseline and scope
+
+GitHub main matched `ec2a77fdaf3b097dc1c933cd10db234a6c3c62b0` with a clean checkout.
+README was read before editing; no repository or ancestor AGENTS.md was present.
+The original bundle verified successfully and was fetched into local `sites-history`;
+it contains all 12 original commits, ending at `40702128a7a6f9f970d836ec35796f21e1d4d1cf`.
+The existing hosting project ID, public audience, DB binding and applied migrations
+are preserved. There are no schema changes.
+
+## Changes
+
+- Added Node 24/npm lockfile setup, a Miniflare/workerd gateway and journal-driven
+  local D1 migrations. Development data persists separately from disposable tests.
+- Added 29 Playwright checks: 11 API checks and nine browser checks each on desktop
+  and Pixel 7 emulation. Sample identities, phone numbers and IPs are synthetic.
+- Fixed guided implicit form submission so it advances to confirmation without
+  triggering validation of hidden personal fields. Final validation focuses the
+  visible required input. The regression failed on desktop and mobile before the fix.
+- Bounded JSON parsing to 2 KiB while streaming for booking and cancellation.
+  Oversized cancellation previously returned validation 400 after reading the body;
+  it now returns 413. Malformed and non-object bodies return 400.
+- Documented trust boundaries, distributed abuse exposure and outstanding live checks.
+
+## Verification
+
+Managed Linux environment, Node.js 24.22.1, Miniflare 4.20260730.0 and its workerd,
+local compatibility date 2026-08-06, Playwright 1.65.1, system Chromium at
+`/usr/bin/chromium`. The date is pinned to the maximum supported by the installed
+workerd; production compatibility configuration was not changed.
+
+`node scripts/build.mjs` passed before changes. The final Playwright run rebuilt the
+Worker and passed **29/29 in 44.2 seconds**. `npm audit` reported zero vulnerabilities
+after explicit patched development dependency overrides. `git diff --check` passed.
+No dependencies are shipped in the production build.
+
+Mobile/RTL checks exercised widths 320, 375, 390 and desktop/tablet widths 768/1280,
+verified visible navigation without document overflow, keyboard submission/focus and
+dialog Escape restoration. Main-page axe WCAG A/AA checks and CSP event checks passed.
+The shared interactive browser control tool was unavailable; browser tests ran
+headlessly in direct tabs. Human Persian copy review, real devices, Safari/Firefox
+and screen-reader reading order remain follow-up checks.
+
+Read-only live checks confirmed availability, no-store/HSTS/nosniff and anonymous
+management rejection. Fabricated owner identity headers did not grant owner status
+on the custom or platform domain. Python urllib was rejected upstream; curl produced
+successful application responses. A forged CF IP request was rejected upstream.
+No real bookings, cancellations, customer-table reads or production mutations occurred.
+
+## Hosting status and remaining verification
+
+Sites get_site returned owner role, public access, current version 12, and production
+https://shimlac.com. Source credential issuance succeeded; automatic publish-on-push
+was false. GitHub source pushes still do not automatically deploy.
+
+The managed environment lacks the Sites `site-workflow.mjs` helper and its installed
+plugin scripts. The Sites skill requires existing hosted source to be opened with
+that helper and packaged from verified pushed source before publishing. This session
+could read hosting state but could not complete that supported source/package flow.
+Production remains version 12. Restore the Sites helper environment, open the existing
+project, integrate these reviewed GitHub changes, build, push/package the exact source
+and deploy through Sites while retaining DB and runtime secrets.
+
+Relevant instruction: [Sites SKILL.md](skill://plugin_connector_1p_689987207de08191979cf68eca2941c6/sites/SKILL.md)
+says “call `get_site` and `create_source_repository_write_credential`, and open with
+the source helper … before editing” and “For hosted work, package with the source helper”.
+The GitHub development work is complete separately; the hosted-source opening and
+publication steps remain blocked by the missing helper.
+
+Before declaring production booking verified, confirm client-IP propagation through
+Sites with controlled staging traffic, submit an approved end-to-end booking, and
+have Shima exercise her actual signed-in management/cancellation flow. Local simulated
+identity checks cannot establish those production behaviors.
