@@ -77,6 +77,16 @@ The framing policy intentionally prevents embedded previews. Axe checks found no
 WCAG A/AA violations in the main page; this does not replace screen-reader testing.
 HSTS and nosniff remain present. HTTPS remote media may contact third parties.
 
+The user subsequently supplied the blocked inline script: it is Cloudflare's
+JavaScript Detections bootstrap (`/cdn-cgi/challenge-platform/scripts/jsd/main.js`).
+Following [Cloudflare's CSP guidance](https://developers.cloudflare.com/cloudflare-challenges/challenge-types/javascript-detections/#if-you-have-a-content-security-policy-csp),
+HTML responses now generate a cryptographically random 128-bit nonce, include it in
+the CSP response header and attach it to the site's module tags. Cloudflare documents
+copying header nonces to its injected scripts. Nonces change per response; HTML stays
+private/no-store. `unsafe-inline`, `unsafe-eval` and fixed challenge-script hashes
+are not enabled. Browser tests prove matching-nonce scripts execute and absent/wrong
+nonces are blocked. This emulates edge authorization, not real bot detection.
+
 The content editor saves owner drafts to localStorage or exports JSON; it does not
 write shared server content. The Worker now includes its button/form only for the
 configured owner and authorizes direct requests to `/owner/` editor assets. HTML and

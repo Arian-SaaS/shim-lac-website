@@ -139,3 +139,26 @@ the repository and delivered anonymous HTML. Their source remains unresolved pen
 the user's DevTools source URL; CSP has not been relaxed. A direct headless live
 browser attempt hit the environment's certificate-authority error; TLS verification
 was retained and live HTTP checks used the configured curl client.
+
+## Follow-up: Cloudflare JavaScript Detection CSP compatibility
+
+The user supplied the offending inline script. It is Cloudflare's JavaScript Detection
+bootstrap loading `/cdn-cgi/challenge-platform/scripts/jsd/main.js`, rather than an
+application editor script. Cloudflare's official documentation describes the exact
+`script-src 'self'` error and supports response-header CSP nonces.
+
+The Worker now generates a random 128-bit nonce per HTML response, adds it to the
+CSP header and trusted module tags, and retains private/no-store caching. No broad
+inline/eval permission or fixed per-ray hash was added. All **37 tests passed in
+55.8 seconds**, including distinct anonymous/owner response nonces and desktop/mobile
+checks that matching-nonce scripts execute while absent/wrong nonces are blocked.
+
+Sites **version 15** deployed successfully. Hosted source:
+`0c14ccfa3d743fddc41dd03f3ca76448d1ab776f`; deployment:
+`appgdep_6afb51399f5c8191953088d44f2d7b82`. The built artifact matched the tested build.
+Live requests on both domains verified rotating header nonces matching the two module
+tags, no unsafe-inline/eval, no public editor and 403 for editor assets. Cloudflare did
+not inject its detection script into these curl responses, so actual edge script
+execution and disappearance of the user's browser error still require a fresh browser
+reload. The separate `feature_collector.js` deprecation warning remains unattributed.
+Existing DB, migrations, runtime secrets and public access remain unchanged.
