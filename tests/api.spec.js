@@ -172,3 +172,24 @@ test('editor markup and assets require owner identity, including direct and HEAD
     if (path === '/' || path === '/index.html') expect(await response.text()).toContain('id="editor"');
   }
 });
+
+test('HTML CSP nonces match module tags and change for each anonymous/owner response', async ({ request }) => {
+  const seen = new Set();
+  for (const headers of [{}, await session(request, {identity:'owner@example.test'})]) {
+    for (const path of ['/', '/index.html', '/']) {
+      const response = await request.get(path, {headers});
+      const csp = response.headers()['content-security-policy'];
+      const nonce = /'nonce-([A-Za-z0-9+/]{22}==)'/.exec(csp)?.[1];
+      expect(nonce).toBeTruthy();
+      expect(seen.has(nonce)).toBe(false);
+      seen.add(nonce);
+      expect(csp).not.toContain('unsafe-inline');
+      expect(csp).not.toContain('unsafe-eval');
+      expect(csp).toContain("frame-ancestors 'none'");
+      const tags = [...(await response.text()).matchAll(/<script\b[^>]*>/g)].map(match => match[0]);
+      expect(tags).toHaveLength(2);
+      expect(tags.every(tag => tag.includes(`nonce="${nonce}"`))).toBe(true);
+      expect(response.headers()['cache-control']).toContain('no-store');
+    }
+  }
+});

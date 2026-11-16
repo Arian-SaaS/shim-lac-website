@@ -230,3 +230,25 @@ test('owner can edit, save and export a private draft; signing out restores publ
   await expect(page.locator('#gallery h3').first()).toHaveText(initial.gallery[0].title);
   expect(errors).toEqual([]);
 });
+
+test('nonce-authorized edge scripts run while unapproved inline scripts stay blocked', async ({ page }) => {
+  // Emulate the documented edge nonce propagation; this is not a real Cloudflare challenge.
+  await page.route(origin + '/', async route => {
+    const response = await route.fetch();
+    const nonce = /'nonce-([^']+)'/.exec(response.headers()['content-security-policy'])[1];
+    const injected = `<script nonce="${nonce}">window.approvedEdgeScript = true;</script>` +
+      '<script>window.unapprovedInlineScript = true;</script>' +
+      '<script nonce="wrong-nonce">window.wrongNonceScript = true;</script>';
+    await route.fulfill({response,body:(await response.text()).replace('</body>',injected+'</body>')});
+  });
+  await page.addInitScript(() => {
+    window.cspViolations = [];
+    document.addEventListener('securitypolicyviolation', event => window.cspViolations.push(event.violatedDirective));
+  });
+  await page.goto('/');
+  await expect(page.locator('#gallery article').first()).toBeVisible();
+  expect(await page.evaluate(() => window.approvedEdgeScript)).toBe(true);
+  expect(await page.evaluate(() => window.unapprovedInlineScript)).toBeUndefined();
+  expect(await page.evaluate(() => window.wrongNonceScript)).toBeUndefined();
+  await expect.poll(() => page.evaluate(() => window.cspViolations.length)).toBe(2);
+});

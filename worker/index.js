@@ -184,10 +184,14 @@ export default {
     const headers = {...securityHeaders, 'Content-Type':file[0]};
     let body = Uint8Array.from(atob(file[1]), c => c.charCodeAt(0));
     if (file[0].startsWith('text/html')) {
-      headers['Content-Security-Policy'] = contentSecurityPolicy;
+      // Cloudflare reads this response-header nonce when adding JavaScript Detections.
+      // Keep it unpredictable and unique per response, including owner pages.
+      const nonce = btoa(String.fromCharCode(...crypto.getRandomValues(new Uint8Array(16))));
+      headers['Content-Security-Policy'] = contentSecurityPolicy.replace("script-src 'self'", "script-src 'self' 'nonce-" + nonce + "'");
       const html = new TextDecoder().decode(body)
         .replace('<!-- owner-controls -->', owner ? '<button id="edit" class="textlink" hidden>ویرایش محتوا</button>' : '')
-        .replace('<!-- owner-editor -->', owner ? new TextDecoder().decode(Uint8Array.from(atob(files['/owner/editor.html'][1]), c => c.charCodeAt(0))) : '');
+        .replace('<!-- owner-editor -->', owner ? new TextDecoder().decode(Uint8Array.from(atob(files['/owner/editor.html'][1]), c => c.charCodeAt(0))) : '')
+        .replaceAll('<script type="module"', '<script nonce="' + nonce + '" type="module"');
       body = new TextEncoder().encode(html);
     }
     // Identity-specific pages and editor assets must never enter shared/browser caches.
