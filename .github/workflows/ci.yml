@@ -28,3 +28,15 @@ jobs:
           name: playwright-report
           path: playwright-report/
           retention-days: 7
+      - name: Package tested release
+        run: |
+          tar -czf "$RUNNER_TEMP/shim-lac-worker.tar.gz" .openai/hosting.json dist/server/index.js drizzle
+          (cd "$RUNNER_TEMP" && sha256sum shim-lac-worker.tar.gz > shim-lac-worker.tar.gz.sha256)
+      - uses: actions/upload-artifact@v6
+        with:
+          name: shim-lac-worker-${{ github.sha }}
+          path: |
+            ${{ runner.temp }}/shim-lac-worker.tar.gz
+            ${{ runner.temp }}/shim-lac-worker.tar.gz.sha256
+          if-no-files-found: error
+          retention-days: 14
