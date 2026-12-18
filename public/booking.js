@@ -1,5 +1,7 @@
 const $ = id => document.getElementById(id);
 const form = $('reservation-form');
+// Validate at confirmation, when all required personal fields are visible.
+form.noValidate = true;
 const service = $('reserve-service');
 const day = $('reserve-day');
 const time = $('reserve-time');
@@ -141,7 +143,9 @@ time.onchange = () => {
 };
 form.onsubmit = async event => {
   event.preventDefault();
+  if (step !== null && step < 3) { if (!submitting) next.click(); return; }
   if (submitting || !time.value || (step !== null && step !== 3)) return;
+  if (!form.reportValidity()) return;
   const payload = {service:service.value,day:day.value,start:Number(time.value),name:$('reserve-name').value,phone:$('reserve-phone').value};
   const signature = JSON.stringify(payload);
   if (pending?.signature !== signature) pending = {signature,id:crypto.randomUUID()};

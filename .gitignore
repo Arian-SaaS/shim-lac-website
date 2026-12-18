@@ -1,1 +1,9 @@
 dist/
+node_modules/
+.local/
+.env*
+!.env.example
+.dev.vars*
+playwright-report/
+test-results/
+work/

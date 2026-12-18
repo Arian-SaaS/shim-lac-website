@@ -52,6 +52,33 @@ function normalizePhone(value) {
     .replace(/[\s()-]/g,'').replace(/^(?:\+98|0098)/,'0');
 }
 
+async function readJson(request) {
+  const reader = request.body?.getReader();
+  if (!reader) throw Object.assign(new Error('Missing JSON'), {status:400});
+  const chunks = [];
+  let size = 0;
+  try {
+    while (true) {
+      const {done, value} = await reader.read();
+      if (done) break;
+      size += value.byteLength;
+      if (size > 2048) {
+        await reader.cancel();
+        throw Object.assign(new Error('JSON too large'), {status:413});
+      }
+      chunks.push(value);
+    }
+    const bytes = new Uint8Array(size);
+    let offset = 0;
+    for (const chunk of chunks) { bytes.set(chunk,offset); offset += chunk.byteLength; }
+    const body = JSON.parse(new TextDecoder().decode(bytes));
+    if (!body || typeof body !== 'object' || Array.isArray(body)) throw new Error('Invalid JSON object');
+    return body;
+  } catch (error) {
+    throw Object.assign(error, {status:error.status === 413 ? 413 : 400});
+  } finally { reader.releaseLock(); }
+}
+
 async function bookingRetryAfter(request, env) {
   if (!env.BOOKING_RATE_LIMIT_SECRET) throw new Error('Booking rate limit is not configured');
   const ip = request.headers.get('CF-Connecting-IP') || 'unknown';
@@ -92,11 +119,8 @@ async function handleApi(request, env, url) {
   if (url.pathname === '/api/book' && request.method === 'POST') {
     let body;
     try {
-      const raw = await request.text();
-      if (raw.length > 2048) return json({}, 413);
-      body = JSON.parse(raw);
-      if (!body || typeof body !== 'object') return json({}, 400);
-    } catch { return json({}, 400); }
+      body = await readJson(request);
+    } catch (error) { return json({}, error.status); }
     const {day, service, start, id} = body;
     const name = typeof body.name === 'string' ? body.name.trim() : '';
     const phone = typeof body.phone === 'string' ? normalizePhone(body.phone) : '';
@@ -138,7 +162,7 @@ async function handleApi(request, env, url) {
   if (url.pathname === '/api/cancel' && request.method === 'POST') {
     if (!owner) return json({},403);
     let id;
-    try { ({id} = await request.json()); } catch { return json({},400); }
+    try { ({id} = await readJson(request)); } catch (error) { return json({},error.status); }
     if (typeof id !== 'string' || !/^[a-f0-9-]{36}$/.test(id)) return json({},400);
     await env.DB.prepare('DELETE FROM appointments WHERE id = ?').bind(id).run();
     return json({ok:true});
@@ -153,11 +177,29 @@ export default {
       try { return await handleApi(request, env, url); }
       catch (error) { console.error('Appointment request failed', error?.message); return json({}, 503); }
     }
+    const owner = isOwner(request, env);
+    if (url.pathname.startsWith('/owner/') && !owner) return json({},403);
     const file = files[url.pathname === '/' ? '/index.html' : url.pathname];
     if (!file || !['GET','HEAD'].includes(request.method)) return new Response('Not found', {status:404,headers:securityHeaders});
     const headers = {...securityHeaders, 'Content-Type':file[0]};
-    if (file[0].startsWith('text/html')) headers['Content-Security-Policy'] = contentSecurityPolicy;
-    return new Response(request.method === 'HEAD' ? null : Uint8Array.from(atob(file[1]), c => c.charCodeAt(0)),
+    let body = Uint8Array.from(atob(file[1]), c => c.charCodeAt(0));
+    if (file[0].startsWith('text/html')) {
+      // Cloudflare reads this response-header nonce when adding JavaScript Detections.
+      // Keep it unpredictable and unique per response, including owner pages.
+      const nonce = btoa(String.fromCharCode(...crypto.getRandomValues(new Uint8Array(16))));
+      headers['Content-Security-Policy'] = contentSecurityPolicy.replace("script-src 'self'", "script-src 'self' 'nonce-" + nonce + "'");
+      const html = new TextDecoder().decode(body)
+        .replace('<!-- owner-controls -->', owner ? '<button id="edit" class="textlink" hidden>ویرایش محتوا</button>' : '')
+        .replace('<!-- owner-editor -->', owner ? new TextDecoder().decode(Uint8Array.from(atob(files['/owner/editor.html'][1]), c => c.charCodeAt(0))) : '')
+        .replaceAll('<script type="module"', '<script nonce="' + nonce + '" type="module"');
+      body = new TextEncoder().encode(html);
+    }
+    // Identity-specific pages and editor assets must never enter shared/browser caches.
+    if (file[0].startsWith('text/html') || url.pathname.startsWith('/owner/')) {
+      headers['Cache-Control'] = 'private, no-store';
+      headers['Vary'] = 'Cookie';
+    }
+    return new Response(request.method === 'HEAD' ? null : body,
       {headers});
   }
 };

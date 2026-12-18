@@ -1,0 +1,42 @@
+name: Website CI
+on:
+  pull_request:
+    branches: [main]
+  push:
+    branches: [main, codex/development-handoff]
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v6
+        with:
+          node-version-file: .nvmrc
+          cache: npm
+      - run: npm ci
+      - run: npx playwright install --with-deps chromium
+      - run: npm test
+      - uses: actions/upload-artifact@v6
+        if: ${{ !cancelled() }}
+        with:
+          name: playwright-report
+          path: playwright-report/
+          retention-days: 7
+      - name: Package tested release
+        run: |
+          tar -czf "$RUNNER_TEMP/shim-lac-worker.tar.gz" .openai/hosting.json dist/server/index.js drizzle
+          (cd "$RUNNER_TEMP" && sha256sum shim-lac-worker.tar.gz > shim-lac-worker.tar.gz.sha256)
+      - uses: actions/upload-artifact@v6
+        with:
+          name: shim-lac-worker-${{ github.sha }}
+          path: |
+            ${{ runner.temp }}/shim-lac-worker.tar.gz
+            ${{ runner.temp }}/shim-lac-worker.tar.gz.sha256
+          if-no-files-found: error
+          retention-days: 14
